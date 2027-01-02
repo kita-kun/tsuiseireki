@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070b1c">
+<meta name="description" content="墜星暦① お試し版。ブラウザで遊べるファンタジーRPG（パソコン・スマホ）">
+<title>墜星暦① お試し版</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101a3c'/%3E%3Cpath d='M16 4l3 9 9 3-9 3-3 9-3-9-9-3 9-3z' fill='%23f3cf73'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="墜星暦">
+<style>
+html,body{margin:0;height:100%;background:#070b1c;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#unity-container{position:fixed;inset:0}
+#unity-canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;outline:none;background:#070b1c}
+#cover{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(3.4vh,26px);padding:0 24px;box-sizing:border-box;color:#f4ecd6;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;background:linear-gradient(#050817,#101b42 62%,#24386a);transition:opacity .7s;text-align:center}
+#cover.off{opacity:0;pointer-events:none}
+#sky{position:absolute;inset:0;width:100%;height:100%}
+#cover>*:not(#sky){position:relative}
+h1{margin:0;font-weight:600;font-size:clamp(38px,11vmin,92px);letter-spacing:.16em;text-indent:.16em;color:#f3cf73;text-shadow:0 0 34px #f3cf7355}
+.sub{margin:0;font-size:clamp(13px,2.9vmin,19px);letter-spacing:.2em;opacity:.85}
+.bar{width:min(440px,70vw);height:5px;border-radius:3px;background:#ffffff24;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#9fc0ff,#f3cf73)}
+#say{margin:0;min-height:1.6em;font:clamp(13px,2.8vmin,16px)/1.6 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;opacity:.9;max-width:34em}
+#go{display:none;font:inherit;font-size:clamp(17px,3.8vmin,24px);letter-spacing:.14em;color:#101a3c;background:#f3cf73;border:0;border-radius:999px;padding:.75em 2.2em;cursor:pointer}
+#go:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.small{font:600 clamp(13px,2.8vmin,16px)/1.5 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;color:#dfe8ff;background:#ffffff14;border:1px solid #ffffff40;border-radius:999px;padding:.65em 1.4em;cursor:pointer}
+#wide{display:none}
+#full{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);display:none;background:#0d1534cc;touch-action:manipulation;z-index:2}
+#guide{position:fixed;inset:0;z-index:3;display:none;align-items:center;justify-content:center;background:#03061499;padding:12px;box-sizing:border-box;touch-action:pan-y}
+#guide.on{display:flex}
+#guide div{box-sizing:border-box;width:min(460px,100%);max-height:100%;overflow:auto;background:#101a3c;border:1px solid #f3cf7366;border-radius:16px;padding:18px 22px;color:#eef2ff;font:15px/1.7 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif}
+#guide h2{margin:0 0 6px;font-size:18px;color:#f3cf73}
+#guide ol{margin:0;padding-left:1.4em}
+#guide p{margin:10px 0;font-size:13px;color:#c6d0ee}
+#guide .small{display:block;margin:0 auto}
+</style>
+</head>
+<body>
+<script src="net.js?v=202701022107"></script>
+<div id="unity-container"><canvas id="unity-canvas" tabindex="-1"></canvas></div>
+<div id="cover">
+  <canvas id="sky"></canvas>
+  <h1>墜星暦①</h1>
+  <p class="sub">お試し版</p>
+  <div class="bar" id="bar"><i id="fill"></i></div>
+  <p id="say">読み込んでいます…</p>
+  <button id="go">はじめる</button>
+  <button id="wide" class="small">タブを消して広く遊ぶには</button>
+</div>
+<button id="full" class="small">全画面に戻す</button>
+<div id="guide" role="dialog" aria-modal="true" aria-labelledby="guideTitle"><div>
+  <h2 id="guideTitle">ホーム画面から開くと広く遊べます</h2>
+  <ol id="steps"></ol>
+  <p>セーブは自動では移りません。ゲームの「セーブ」で「書き出し」を押し、ホーム画面から開いてタイトルの「セーブを読み込む」で選ぶと、続きから遊べます。</p>
+  <button id="close" class="small">閉じる</button>
+</div></div>
+<script>
+const BUILD = "202701022107", $ = id => document.getElementById(id);
+const phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+
+// 星空（読み込み中の背景）
+(() => {
+  const c = $("sky"), d = c.getContext("2d");
+  const paint = () => {
+    c.width = innerWidth; c.height = innerHeight;
+    let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 230; i++) { const z = r(); d.fillStyle = `rgba(${200 + 55 * r()},${215 + 30 * r()},255,${.25 + .7 * z})`; d.beginPath(); d.arc(r() * c.width, r() * r() * c.height * 1.1, .5 + 1.1 * z * z, 0, 7); d.fill(); }
+  };
+  paint(); addEventListener("resize", paint);
+})();
+
+// ブラウザのタブやアドレス欄を消して、広い画面で遊べるようにする
+const app = navigator.standalone === true || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+const root = document.documentElement, canFull = !!(root.requestFullscreen && document.fullscreenEnabled);
+let playing = false;
+async function goFull() { if (!app) try { await root.requestFullscreen(); } catch {} try { await screen.orientation.lock("landscape"); } catch {} }
+function checkFull() { $("full").style.display = phone && playing && canFull && !app && !document.fullscreenElement ? "block" : "none"; }
+document.addEventListener("fullscreenchange", checkFull);
+$("full").onclick = async () => { await goFull(); checkFull(); $("unity-canvas").focus(); };
+if (phone && !canFull && !app) {
+  // アプリの中で開いたページ（LINE や TikTok など）からは、ホーム画面に追加できない
+  const inside = /Line\/|FBAN|FBAV|Instagram|TikTok|musical_ly|Bytedance|Twitter/i.test(navigator.userAgent);
+  const steps = (inside ? ["右上や下のメニューから「ブラウザで開く」を選び、Safari で開く"] : []).concat(["共有ボタン（四角に上矢印）を押す。見えないときは「…」の中にあります", "「ホーム画面に追加」を選んで「追加」を押す", "ホーム画面にできた「墜星暦」から開き、スマホを横にする"]);
+  for (const s of steps) { const li = document.createElement("li"); li.textContent = s; $("steps").appendChild(li); }
+  $("wide").style.display = "block";
+  $("wide").onclick = () => { $("guide").classList.add("on"); $("close").focus(); };
+  $("close").onclick = () => $("guide").classList.remove("on");
+}
+
+const files = { data: "Web.data.gz", framework: "Web.framework.js.gz", code: "Web.wasm.gz" }, got = {}, sizes = {};
+const show = p => { $("fill").style.width = (100 * p).toFixed(1) + "%"; };
+function progress() {
+  const a = Object.values(got).reduce((x, y) => x + y, 0), b = Object.values(sizes).reduce((x, y) => x + y, 0);
+  if (b > 0) { show(.85 * Math.min(1, a / b)); $("say").textContent = `読み込んでいます… ${(a / 1048576).toFixed(0)} / ${(b / 1048576).toFixed(0)} MB`; }
+}
+
+// 一度読んだものはブラウザに残して、次からは早く始まるようにする
+async function store() {
+  try { for (const k of await caches.keys()) if (k.startsWith("tsuisei-") && k !== "tsuisei-" + BUILD) await caches.delete(k); return await caches.open("tsuisei-" + BUILD); } catch { return null; }
+}
+async function load(key, type, box) {
+  const url = "Build/" + files[key] + "?v=" + BUILD;
+  let res = box && await box.match(url).catch(() => null), keep = !res;
+  if (!res) res = await fetch(url);
+  if (!res.ok) throw new Error(files[key] + " " + res.status);
+  sizes[key] = +res.headers.get("Content-Length") || SIZES[key] || 0; got[key] = 0;
+  const parts = [], rd = res.body.getReader();
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got[key] += value.length; progress(); }
+  let blob = new Blob(parts, { type });
+  if (keep && box) await box.put(url, new Response(blob, { headers: { "Content-Length": blob.size } })).catch(() => {});
+  const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  // 圧縮されたまま届いたら、ここでほどく（GitHub はほどかずに送ってくる）
+  if (head[0] === 0x1f && head[1] === 0x8b) blob = await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip")), { headers: { "Content-Type": type } }).blob();
+  return URL.createObjectURL(blob);
+}
+const SIZES = { data: +"39891455" || 0, framework: +"94115" || 0, code: +"15548301" || 0 };
+
+(async () => {
+  try {
+    if (typeof DecompressionStream === "undefined") throw new Error("ブラウザが古いため動きません。新しいものに更新してください。");
+    Object.assign(sizes, SIZES);
+    const box = await store();
+    const [data, framework, code] = await Promise.all([load("data", "application/octet-stream", box), load("framework", "application/javascript", box), load("code", "application/wasm", box)]);
+    $("say").textContent = "世界を用意しています…";
+    await new Promise((ok, ng) => { const s = document.createElement("script"); s.src = "Build/Web.loader.js?v=" + BUILD; s.onload = ok; s.onerror = () => ng(new Error("Web.loader.js")); document.body.appendChild(s); });
+    await createUnityInstance($("unity-canvas"), {
+      dataUrl: data, frameworkUrl: framework, codeUrl: code, streamingAssetsUrl: "StreamingAssets",
+      companyName: "DefaultCompany", productName: "My project", productVersion: "0.1.0",
+      cacheControl: () => "no-store", devicePixelRatio: Math.min(devicePixelRatio || 1, 2),
+      showBanner: (m, t) => { if (t === "error") fail(m); }
+    }, p => show(.85 + .15 * p));
+    for (const u of [data, framework, code]) URL.revokeObjectURL(u);
+    $("bar").style.display = "none"; $("go").style.display = "block";
+    $("say").textContent = phone ? "スマホは横向きで遊べます。音が出ます。" : "音が出ます。";
+    $("go").onclick = async () => {
+      $("cover").classList.add("off"); $("unity-canvas").focus();
+      if (phone) await goFull();
+      playing = true; checkFull();
+    };
+    $("go").focus();
+  } catch (e) { fail(e.message || e); }
+})();
+function fail(m) { $("cover").classList.remove("off"); $("say").textContent = "うまく始められませんでした。ページを読み直してください。（" + m + "）"; }
+addEventListener("contextmenu", e => e.preventDefault());
+</script>
+</body>
+</html>
